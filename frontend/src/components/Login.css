@@ -1,27 +1,25 @@
-@import url("https://fonts.googleapis.com/css2?family=Jersey+10&display=swap");
-
 .login-shell {
-  padding-top: 90px;
+  align-items: flex-start;
+  padding: clamp(2rem, 10vh, 6rem) 1rem 2rem;
   min-height: 100vh;
   display: flex;
   justify-content: center;
-  font-family: "Jersey 10", sans-serif;
 }
 
 .login-card {
-  width: 380px;
+  width: min(100%, 420px);
   padding: 30px;
   border-radius: 20px;
-  background: rgba(255,255,255,0.16);
+  background: var(--panel);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  color: #0e0e0e;
+  color: var(--text);
   box-shadow: 0 4px 20px rgba(0,0,0,0.3);
 }
 
 .login-card h2 {
   text-align: center;
-  color: #b26dff;
+  color: var(--accent);
   margin-bottom: 20px;
   font-size: 2.5rem;
 }
@@ -29,12 +27,12 @@
 .login-card input {
   width: 100%;
   padding: 14px;
-  background: rgba(255,255,255,0.25);
+  background: var(--field);
   border: none;
   border-radius: 12px;
   margin-bottom: 14px;
-  font-size: 1.3rem;
-  color: #222;
+  font-size: 1rem;
+  color: var(--text);
 }
 
 .login-card button {
@@ -43,7 +41,7 @@
   background: #d7b3ff;
   border: none;
   border-radius: 12px;
-  font-size: 1.3rem;
+  font-size: 1rem;
   cursor: pointer;
   transition: 0.25s;
 }
@@ -53,27 +51,27 @@
 }
 
 .err {
-  background: rgba(255,0,0,0.25);
+  background: #522436;
   padding: 8px;
   text-align: center;
   border-radius: 12px;
   margin-bottom: 14px;
-  color: #222;
-  font-size: 1.2rem;
+  color: var(--text);
+  font-size: 1rem;
 }
 
 .toggle {
   margin-top: 18px;
   text-align: center;
-  font-size: 1.3rem;
-  color: #333;
+  font-size: 1rem;
+  color: var(--text);
 }
 
 .toggle span {
-  color: #b26dff;
+  color: var(--accent);
   cursor: pointer;
   text-decoration: underline;
 }
 .login-card input::placeholder {
-  color: #555454;
+  color: var(--muted);
 }

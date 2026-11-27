@@ -1,6 +1,6 @@
 const express = require('express');
 const auth = require('../middleware/auth');
-const Resource = require('../models/Resource');
+const db = require('../db');
 const router = express.Router();
 
 // creates new resource (auth required)
@@ -9,14 +9,10 @@ router.post('/', auth, async (req, res) => {
     const { title, description, link, subject, uploadedBy } = req.body;
     if (!title) return res.status(400).json({ message: 'Missing title' });
 
-    const r = await Resource.create({
-      title,
-      description: description || '',
-      link: link || '',
-      subject: subject || '',                    
-      uploadedBy: uploadedBy || req.user.email,  
-    });
-
+    const r = await db.one(
+      'INSERT INTO resources (title, description, link, subject, "uploadedBy") VALUES ($1, $2, $3, $4, $5) RETURNING *',
+      [title, description || '', link || '', subject || '', uploadedBy || req.user.email]
+    );
     return res.json(r);
   } catch (e) {
     console.error("RESOURCE CREATE ERROR:", e);
@@ -27,7 +23,7 @@ router.post('/', auth, async (req, res) => {
 // gets all resources (doesnt req authentication)
 router.get('/', async (req, res) => {
   try {
-    const list = await Resource.find().sort({ createdAt: -1 }).lean();
+    const list = await db.many('SELECT * FROM resources ORDER BY "createdAt" DESC');
     return res.json(list);
   } catch (e) {
     console.error("RESOURCE LIST ERROR:", e);
@@ -38,7 +34,7 @@ router.get('/', async (req, res) => {
 // delete resource (auth required)
 router.delete('/:id', auth, async (req, res) => {
   try {
-    const deleted = await Resource.findByIdAndDelete(req.params.id);
+    const deleted = await db.one('DELETE FROM resources WHERE _id = $1 RETURNING _id', [req.params.id]);
     if (!deleted) return res.status(404).json({ message: 'Resource not found' });
     return res.json({ message: 'Deleted' });
   } catch (e) {

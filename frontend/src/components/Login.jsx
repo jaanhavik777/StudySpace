@@ -1,3 +1,4 @@
+import { API_URL as API } from "../config";
 import React, { useState } from "react";
 import axios from "axios";
 import "./Login.css";
@@ -13,7 +14,7 @@ export default function Login() {
     if (!email || !password) return setMsg("Please fill all fields");
 
     try {
-      const res = await axios.post("https://studyspace-q5gn.onrender.com/api/auth/login", {
+      const res = await axios.post(`${API}/api/auth/login`, {
         email,
         password,
       });
@@ -31,7 +32,7 @@ export default function Login() {
     if (!name || !email || !password) return setMsg("Please fill all fields");
 
     try {
-      const res = await axios.post("https://studyspace-q5gn.onrender.com/api/auth/register", {
+      const res = await axios.post(`${API}/api/auth/register`, {
         name,
         email,
         password,

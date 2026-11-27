@@ -1,3 +1,4 @@
+import { API_URL as API } from "../config";
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import "./Settings.css";
@@ -16,7 +17,7 @@ export default function Settings() {
     const saved = JSON.parse(localStorage.getItem("user"));
     if (saved) setUser(saved);
 
-    axios.get("https://studyspace-q5gn.onrender.com/api/settings").then((res) => {
+    axios.get(`${API}/api/settings`).then((res) => {
       if (res.data && res.data.focusTime) {
         setFocusTime(res.data.focusTime);
         setShortBreak(res.data.shortBreak);
@@ -28,7 +29,7 @@ export default function Settings() {
 
   const savePomodoro = async () => {                                  //save the settings to server
     try {
-      await axios.post("https://studyspace-q5gn.onrender.com/api/settings", {
+      await axios.post(`${API}/api/settings`, {
         focusTime,
         shortBreak,
         longBreak,
@@ -43,7 +44,7 @@ export default function Settings() {
 
   const updateUser = async () => {                                        //updates user profile
     try {
-      const res = await axios.put("https://studyspace-q5gn.onrender.com/api/user/update", user);
+      const res = await axios.put(`${API}/api/user/update`, user);
       // FIX: preserve the existing _id when writing back to localStorage.
       // The update endpoint may return { name, email } without _id, which
       // would silently wipe the ID and break DMs until the user re-logs in.

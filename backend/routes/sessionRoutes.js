@@ -1,27 +1,35 @@
 const express = require('express');
 const auth = require('../middleware/auth');
-const StudySession = require('../models/StudySession');
+const db = require('../db');
 const router = express.Router();
 
 router.post('/', auth, async (req,res)=>{
   try{
     const {title, description, link} = req.body;
     if(!title) return res.status(400).json({message:'Missing title'});
-    const s = await StudySession.create({title, description:description||'', link:link||'', hostEmail:req.user.email});
+    const s = await db.one(
+      'INSERT INTO study_sessions (title, description, link, "hostEmail") VALUES ($1, $2, $3, $4) RETURNING *',
+      [title, description || '', link || '', req.user.email]
+    );
     res.json(s);
   }catch(e){ res.status(500).json({message:'err'}); }
 });
 
 router.get('/', async (req,res)=>{
-  try{ const list = await StudySession.find().sort({createdAt:-1}).lean(); res.json(list); }catch(e){ res.status(500).json({}); }
+  try{ const list = await db.many('SELECT * FROM study_sessions ORDER BY "createdAt" DESC'); res.json(list); }catch(e){ res.status(500).json({}); }
 });
 
 router.get('/:id', async (req,res)=>{
-  try{ const s = await StudySession.findById(req.params.id).lean(); if(!s) return res.status(404).json({message:'Not found'}); res.json(s); }catch(e){ res.status(500).json({}); }
+  try{ const s = await db.one('SELECT * FROM study_sessions WHERE _id = $1', [req.params.id]); if(!s) return res.status(404).json({message:'Not found'}); res.json(s); }catch(e){ res.status(500).json({}); }
 });
 
 router.put('/:id/notes', auth, async (req,res)=>{
-  try{ const s = await StudySession.findById(req.params.id); if(!s) return res.status(404).json({message:'Not found'}); s.notes = req.body.notes || ''; await s.save(); res.json({ok:true, notes:s.notes}); }catch(e){ res.status(500).json({}); }
+  try{ const session = await db.one(
+      'UPDATE study_sessions SET notes = $1, "updatedAt" = now() WHERE _id = $2 RETURNING notes',
+      [req.body.notes || '', req.params.id]
+    );
+    if (!session) return res.status(404).json({ message: 'Not found' });
+    res.json({ ok: true, notes: session.notes }); }catch(e){ res.status(500).json({}); }
 });
 
 module.exports = router;

@@ -1,7 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const http = require('http');
-const mongoose = require('mongoose');
+const db = require('./db');
 const cors = require('cors');
 const path = require('path');
 const socketio = require('socket.io');
@@ -134,14 +134,13 @@ io.on('connection', (socket) => {
 
 // SERVER
 const PORT = process.env.PORT || 5000;
-const MONGO = process.env.MONGO_URI;
-
-mongoose.connect(MONGO, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-})
+db.initialize()
   .then(() => {
-    console.log("MongoDB connected");
+    console.log("PostgreSQL connected");
     server.listen(PORT, () => console.log(`Server listening on ${PORT}`));
   })
-  .catch(err => console.error("Mongo error", err));
+  .catch(async (err) => {
+    console.error("PostgreSQL startup failed:", err.message);
+    process.exitCode = 1;
+    await db.close();
+  });

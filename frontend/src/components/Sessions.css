@@ -1,9 +1,6 @@
-@import url("https://fonts.googleapis.com/css2?family=Jersey+10&display=swap");
-
 .sessions-shell {
   padding-top: 90px;  
   min-height: 100vh;
-  font-family: "Jersey 10", sans-serif;
   color: white;
 }
 
@@ -11,7 +8,7 @@
 .sessions-shell h3,
 .sessions-shell h1 {
   text-align: center;
-  color: #b26dff;
+  color: var(--accent);
   margin-bottom: 24px;
   font-size: 2.4rem;
 }
@@ -20,7 +17,7 @@
 .sessions-create {
   max-width: 900px;
   margin: 0 auto 30px auto;
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--panel);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-radius: 18px;
@@ -39,8 +36,7 @@
   border: none;
   background: rgba(255, 255, 255, 0.24);
   color: #ffffff;                        /* FIX */
-  font-size: 1.2rem;
-  font-family: "Jersey 10", sans-serif;
+  font-size: 1rem;
 }
 
 .sessions-create textarea {
@@ -53,7 +49,7 @@
   background: #d7b3ff;
   color: black;
   padding: 14px;
-  font-size: 1.3rem;
+  font-size: 1rem;
   border: none;
   border-radius: 14px;
   cursor: pointer;
@@ -71,7 +67,7 @@
 
 /* EACH SESSION CARD */
 .session-card {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--panel);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-radius: 18px;
@@ -91,7 +87,7 @@
 }
 
 .session-card p {
-  font-size: 1.2rem;
+  font-size: 1rem;
   opacity: 0.9;
 }
 
@@ -101,7 +97,7 @@
   color: black;
   padding: 10px 18px;
   border-radius: 10px;
-  font-size: 1.2rem;
+  font-size: 1rem;
   border: none;
   cursor: pointer;
   text-decoration: none;

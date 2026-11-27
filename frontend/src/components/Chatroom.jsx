@@ -1,3 +1,4 @@
+import { API_URL as API_BASE } from "../config";
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import PrivateChat from "./PrivateChat";
@@ -5,7 +6,7 @@ import { createSocket } from "../socket";
 import { getMyId } from "../utils/getmyid";
 import "./Chatroom.css";
 
-const API_BASE = "https://studyspace-q5gn.onrender.com";
+
 
 export default function Chatroom() {
   const [groups, setGroups] = useState([]);

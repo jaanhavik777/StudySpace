@@ -1,23 +1,20 @@
-@import url("https://fonts.googleapis.com/css2?family=Jersey+10&display=swap");
-
 .home-container {
   padding-top: 8px;
   min-height: 100vh;
   color: white;
-  font-family: "Jersey 10", sans-serif;
 }
 
 .home-title {
   font-size: 3rem;
   text-align: center;
-  color: #bf87ff;
+  color: var(--accent);
   margin-bottom: 25px;
 }
 .home-subtitle p {
   color:rgb(247, 247, 247);
   text-align: center;
   opacity: 0.85;
-  font-size: 1.2rem;
+  font-size: 1rem;
   margin-bottom:20px;
 
 }
@@ -28,7 +25,7 @@
 }
 
 .home-card {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--panel);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   padding: 20px;
@@ -49,9 +46,9 @@
 }
 
 .home-card p {
-  color:rgb(172, 168, 168);
+  color:var(--muted);
   opacity: 0.85;
-  font-size: 1.2rem;
+  font-size: 1rem;
   text-align: center;
 
 }

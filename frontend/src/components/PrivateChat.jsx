@@ -1,11 +1,10 @@
+import { API_URL as API_BASE } from "../config";
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { getMyId } from "../utils/getmyid";
 import "./Chatroom.css";
 
-const API_BASE =
-  process.env.REACT_APP_API_BASE ||
-  "https://studyspace-q5gn.onrender.com";
+
 
 function dmRoom(a, b) {
   if (!a || !b) return null;

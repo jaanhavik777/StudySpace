@@ -1,9 +1,6 @@
-@import url("https://fonts.googleapis.com/css2?family=Jersey+10&display=swap");
-
 .pomodoro-page {
   background-size: cover;
   min-height: 100vh;
-  font-family: "Jersey 10", sans-serif;
   color: white;
   display: flex;
   flex-direction: column;
@@ -14,7 +11,7 @@
 
 .pomodoro-title {
   font-size: 2.8rem;
-  color: #b26dff;
+  color: var(--accent);
   text-align: center;
   margin-bottom: 30px;
 }
@@ -28,7 +25,7 @@
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.12) !important;
+  background: var(--panel) !important;
   border-radius: 20px;
   backdrop-filter: blur(14px) !important;
   -webkit-backdrop-filter: blur(14px) !important;
@@ -62,7 +59,7 @@
   border: none;
   border-radius: 12px;
   padding: 10px 25px;
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: bold;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -105,7 +102,7 @@
   background: #d7b3ff;
   border: none;
   padding: 6px 14px;
-  font-size: 1.3rem;
+  font-size: 1rem;
   border-radius: 10px;
   cursor: pointer;
 }
@@ -123,14 +120,14 @@
   background: rgba(255, 255, 255, 0.09);
   border-radius: 10px;
   margin-bottom: 8px;
-  font-size: 1.2rem;
+  font-size: 1rem;
 }
 
 .todo-item button {
   background: transparent;
   border: none;
   color: white;
-  font-size: 1.2rem;
+  font-size: 1rem;
   cursor: pointer;
 }
 
@@ -142,7 +139,6 @@
   border-radius: 10px;
   padding: 10px;
   resize: none;
-  font-family: "Jersey 10", sans-serif;
   background: rgba(255, 255, 255, 0.15);
   color: white;
 }
@@ -157,4 +153,26 @@
 .pomodoro-page::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.25);
   border-radius: 6px;
+}
+
+@media (max-width: 900px) {
+  .pomodoro-layout {
+    width: min(90%, 560px);
+    flex-direction: column;
+  }
+
+  .stats,
+  .timer,
+  .right-cards {
+    width: 100%;
+    max-width: none;
+  }
+
+  .buttons {
+    flex-wrap: wrap;
+  }
+
+  .todo-input input {
+    min-width: 0;
+  }
 }

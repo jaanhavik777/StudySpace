@@ -1,7 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Jersey+10&display=swap");
-
 .settings-container {
-  font-family: "Jersey 10", sans-serif;
   color: white;
   padding-top: 80px;
   min-height: 100vh;
@@ -10,13 +7,13 @@
 
 .settings-container .section-title {
   font-size: 2.6rem;
-  color: #b26dff;
+  color: var(--accent);
   text-align: center;
   margin-bottom: 25px;
 }
 
 .card {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--panel);
   border-radius: 18px;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -29,14 +26,14 @@
 .card h3 {
   text-align: center;
   margin-bottom: 12px;
-  color: #b26dff;
+  color: var(--accent);
   font-size: 1.7rem;
 }
 
 .card label {
   display: block;
   margin: 10px 0 6px;
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 
 .card input {
@@ -46,8 +43,7 @@
   border: none;
   background: rgba(255, 255, 255, 0.18);
   color: white;
-  font-family: "Jersey 10", sans-serif;
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 
 .btn {
@@ -58,10 +54,9 @@
   color: black;
   border: none;
   border-radius: 10px;
-  font-size: 1.25rem;
+  font-size: 1rem;
   cursor: pointer;
   transition: 0.3s ease;
-  font-family: "Jersey 10", sans-serif;
 }
 
 .btn:hover {
@@ -70,7 +65,7 @@
 
 .message {
   text-align: center;
-  color: #b26dff;
-  font-size: 1.2rem;
+  color: var(--accent);
+  font-size: 1rem;
   margin-top: 10px;
 }

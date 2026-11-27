@@ -1,3 +1,4 @@
+import { API_URL as API } from "../config";
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import "./ResourceHub.css";
@@ -17,7 +18,7 @@ export default function ResourceHub() {
   // Fetch all resources and saves them into resource state
   const fetchResources = async () => {
     try {
-      const res = await axios.get("https://studyspace-q5gn.onrender.com/api/resources");
+      const res = await axios.get(`${API}/api/resources`);
       setResources(res.data);
     } catch (err) {
       console.error("Fetch failed", err);
@@ -34,7 +35,7 @@ export default function ResourceHub() {
     try {
       const token = localStorage.getItem("token");
 
-      await axios.post("https://studyspace-q5gn.onrender.com/api/resources", form, {
+      await axios.post(`${API}/api/resources`, form, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -57,7 +58,7 @@ export default function ResourceHub() {
     try {
       const token = localStorage.getItem("token");
 
-      await axios.delete(`https://studyspace-q5gn.onrender.com/api/resources/${id}`, {
+      await axios.delete(`${API}/api/resources/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 

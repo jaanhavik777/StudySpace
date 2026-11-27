@@ -1,245 +1,117 @@
 const express = require("express");
-const router = express.Router();
 const auth = require("../middleware/auth");
-const Message = require("../models/Message");
-const mongoose = require("mongoose");
+const db = require("../db");
+const router = express.Router();
 
-// ✅ SAFE DM room (force string IDs)
-function dmRoom(a, b) {
-  if (!a || !b) return null;
-  const [x, y] = [String(a), String(b)].sort();
-  return `dm:${x}:${y}`;
+const messageWithSender = `
+  SELECT m.*, json_build_object('_id', u._id, 'name', u.name, 'email', u.email) AS "from"
+  FROM messages m JOIN users u ON u._id = m."from"
+`;
+
+function dmRoom(me, other) {
+  return `dm:${[me, other].sort().join(":")}`;
 }
 
-// ✅ Verify if user can access a DM room
-function canAccessDMRoom(userId, otherId) {
-  return String(userId) === String(otherId) || userId === otherId;
-}
+function messageRoutes(type, path, getRoom) {
+  router.get(path, auth, async (req, res) => {
+    try {
+      const messages = await db.many(
+        `${messageWithSender} WHERE m.room = $1 AND m.type = $2 ORDER BY m."createdAt", m._id`,
+        [getRoom(req), type]
+      );
+      res.json(messages);
+    } catch (err) {
+      console.error("Message history failed:", err);
+      res.status(500).json({ message: "Could not load messages" });
+    }
+  });
 
-// helper to populate message cleanly
-async function populateMessage(msgId) {
-  return await Message.findById(msgId).populate("from", "name email");
-}
-
-/* =========================
-   GET DM HISTORY
-========================= */
-router.get("/dm/:otherId", auth, async (req, res) => {
-  const me = String(req.user.id);
-  const other = String(req.params.otherId);
-
-  if (!mongoose.Types.ObjectId.isValid(other)) {
-    return res.status(400).json({ message: "Invalid user" });
-  }
-
-  const room = dmRoom(me, other);
-  if (!room) {
-    return res.status(400).json({ message: "Invalid room" });
-  }
-
-  try {
-    const msgs = await Message.find({ 
-      room,
-      type: "dm"
-    })
-      .sort({ createdAt: 1 })
-      .populate("from", "name email _id");
-
-    console.log(`Fetched ${msgs.length} messages for room ${room}`);
-    res.json(msgs);
-  } catch (e) {
-    console.error("Error fetching DM history:", e);
-    res.status(500).json({ message: "err" });
-  }
-});
-
-/* =========================
-   POST DM MESSAGE
-========================= */
-router.post("/dm/:otherId", auth, async (req, res) => {
-  const me = String(req.user.id);
-  const other = String(req.params.otherId);
-  const { text = "", attachments = [] } = req.body;
-
-  if (!mongoose.Types.ObjectId.isValid(other)) {
-    return res.status(400).json({ message: "Invalid user" });
-  }
-
-  if (!text.trim() && attachments.length === 0) {
-    return res.status(400).json({ message: "Empty message" });
-  }
-
-  const room = dmRoom(me, other);
-  if (!room) {
-    return res.status(400).json({ message: "Invalid room" });
-  }
-
-  try {
-    const message = await Message.create({
-      type: "dm",
-      room,
-      from: me,
-      toUser: other,
-      text,
-      attachments,
-    });
-
-    const full = await populateMessage(message._id);
-
-    console.log(`Message saved to room ${room}:`, full._id);
-
-    const io = req.app.get("io");
-    if (io) {
-      // Only emit to the specific DM room (both users must be in it)
-      io.to(room).emit("message", full);
+  router.post(path, auth, async (req, res) => {
+    const { text = "", attachments = [] } = req.body;
+    if (typeof text !== "string" || !Array.isArray(attachments)) {
+      return res.status(400).json({ message: "Invalid message" });
+    }
+    if (!text.trim() && attachments.length === 0) {
+      return res.status(400).json({ message: "Empty message" });
     }
 
-    res.json(full);
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ message: "err" });
-  }
-});
-
-/* =========================
-   GET SESSION MESSAGES
-========================= */
-router.get("/session/:sessionId", auth, async (req, res) => {
-  const sessionId = req.params.sessionId;
-
-  try {
-    const msgs = await Message.find({
-      room: `session:${sessionId}`,
-    })
-      .sort({ createdAt: 1 })
-      .populate("from", "name email");
-
-    res.json(msgs);
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ message: "err" });
-  }
-});
-
-/* =========================
-   POST SESSION MESSAGE
-========================= */
-router.post("/session/:sessionId", auth, async (req, res) => {
-  const sessionId = req.params.sessionId;
-  const { text = "", attachments = [] } = req.body;
-
-  if (!text.trim() && attachments.length === 0) {
-    return res.status(400).json({ message: "Empty message" });
-  }
-
-  const room = `session:${sessionId}`;
-
-  try {
-    const message = await Message.create({
-      type: "session",
-      room,
-      from: String(req.user.id),
-      session: sessionId,
-      text,
-      attachments,
-    });
-
-    const full = await populateMessage(message._id);
-
-    const io = req.app.get("io");
-    if (io) {
-      io.to(room).emit("message", full);
+    const room = getRoom(req);
+    try {
+      const message = await db.one(
+        `WITH inserted AS (
+          INSERT INTO messages (type, room, "from", "toUser", session, text, attachments)
+          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *
+        )
+        SELECT m.*, json_build_object('_id', u._id, 'name', u.name, 'email', u.email) AS "from"
+        FROM inserted m JOIN users u ON u._id = m."from"`,
+        [type, room, req.user.id, req.params.otherId, req.params.sessionId, text, JSON.stringify(attachments)]
+      );
+      req.app.get("io")?.to(room).emit("message", message);
+      res.json(message);
+    } catch (err) {
+      if (err.code === "23503") return res.status(404).json({ message: "User or session not found" });
+      console.error("Message creation failed:", err);
+      res.status(500).json({ message: "Could not send message" });
     }
+  });
+}
 
-    res.json(full);
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ message: "err" });
+messageRoutes("dm", "/dm/:otherId", (req) => dmRoom(req.user.id, req.params.otherId));
+messageRoutes("session", "/session/:sessionId", (req) => `session:${req.params.sessionId}`);
+
+async function sendUpdate(req, res, update, values, event) {
+  const message = await db.one(
+    `WITH updated AS (${update} RETURNING *)
+     SELECT m.*, json_build_object('_id', u._id, 'name', u.name, 'email', u.email) AS "from"
+     FROM updated m JOIN users u ON u._id = m."from"`,
+    values
+  );
+  if (!message) {
+    const exists = await db.one("SELECT _id FROM messages WHERE _id = $1", [req.params.msgId]);
+    return exists
+      ? res.status(403).json({ message: "Forbidden" })
+      : res.status(404).json({ message: "Not found" });
   }
-});
+  req.app.get("io")?.to(message.room).emit(event, message);
+  res.json(message);
+}
 
-/* =========================
-   EDIT MESSAGE
-========================= */
 router.put("/edit/:msgId", auth, async (req, res) => {
-  const msgId = req.params.msgId;
   const { text } = req.body;
-
-  if (!mongoose.Types.ObjectId.isValid(msgId)) {
-    return res.status(400).json({ message: "Invalid message ID" });
-  }
-
+  if (typeof text !== "string") return res.status(400).json({ message: "Invalid text" });
   try {
-    const m = await Message.findById(msgId);
-    if (!m) return res.status(404).json({ message: "Not found" });
-
-    if (m.from.toString() !== String(req.user.id)) {
-      return res.status(403).json({ message: "Forbidden" });
-    }
-
-    m.text = text;
-    m.edited = true;
-    await m.save();
-
-    const full = await populateMessage(m._id);
-
-    const io = req.app.get("io");
-    if (io) {
-      io.to(m.room).emit("messageEdited", full);
-    }
-
-    res.json(full);
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ message: "err" });
+    await sendUpdate(req, res,
+      'UPDATE messages SET text = $3, edited = true WHERE _id = $1 AND "from" = $2',
+      [req.params.msgId, req.user.id, text], "messageEdited"
+    );
+  } catch (err) {
+    console.error("Message edit failed:", err);
+    res.status(500).json({ message: "Could not edit message" });
   }
 });
 
-/* =========================
-   REACT TO MESSAGE
-========================= */
 router.post("/react/:msgId", auth, async (req, res) => {
-  const msgId = req.params.msgId;
   const { emoji } = req.body;
-
-  if (!mongoose.Types.ObjectId.isValid(msgId)) {
-    return res.status(400).json({ message: "Invalid message ID" });
+  if (typeof emoji !== "string" || !emoji.trim()) {
+    return res.status(400).json({ message: "Invalid reaction" });
   }
-
+  const reaction = JSON.stringify({ user: req.user.id, emoji });
   try {
-    const m = await Message.findById(msgId);
-    if (!m) return res.status(404).json({ message: "Not found" });
-
-    m.reactions = m.reactions || [];
-
-    const existingIndex = m.reactions.findIndex(
-      (r) =>
-        r.user.toString() === String(req.user.id) &&
-        r.emoji === emoji
+    await sendUpdate(req, res,
+      `UPDATE messages SET reactions = CASE
+        WHEN reactions @> jsonb_build_array($3::jsonb) THEN COALESCE(
+          (SELECT jsonb_agg(value ORDER BY position)
+           FROM jsonb_array_elements(reactions) WITH ORDINALITY AS r(value, position)
+           WHERE value <> $3::jsonb), '[]'::jsonb
+        )
+        ELSE reactions || jsonb_build_array($3::jsonb)
+      END
+      WHERE _id = $1 AND (type = 'session' OR "from" = $2 OR "toUser" = $2)`,
+      [req.params.msgId, req.user.id, reaction], "messageReacted"
     );
-
-    if (existingIndex >= 0) {
-      m.reactions.splice(existingIndex, 1);
-    } else {
-      m.reactions.push({
-        user: String(req.user.id),
-        emoji,
-      });
-    }
-
-    await m.save();
-
-    const full = await populateMessage(m._id);
-
-    const io = req.app.get("io");
-    if (io) {
-      io.to(m.room).emit("messageReacted", full);
-    }
-
-    res.json(full);
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ message: "err" });
+  } catch (err) {
+    console.error("Message reaction failed:", err);
+    res.status(500).json({ message: "Could not save reaction" });
   }
 });
 

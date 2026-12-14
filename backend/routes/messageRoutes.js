@@ -1,6 +1,8 @@
+const logError = require("../logError");
 const express = require("express");
 const auth = require("../middleware/auth");
 const db = require("../db");
+const webUrl = require("../webUrl");
 const router = express.Router();
 
 const messageWithSender = `
@@ -21,7 +23,7 @@ function messageRoutes(type, path, getRoom) {
       );
       res.json(messages);
     } catch (err) {
-      console.error("Message history failed:", err);
+      logError("Message history failed", err);
       res.status(500).json({ message: "Could not load messages" });
     }
   });
@@ -35,6 +37,15 @@ function messageRoutes(type, path, getRoom) {
       return res.status(400).json({ message: "Empty message" });
     }
 
+    const safeAttachments = [];
+    for (const attachment of attachments) {
+      const url = webUrl(attachment?.url);
+      if (!url || typeof attachment.name !== "string" || typeof attachment.mime !== "string") {
+        return res.status(400).json({ message: "Invalid attachment" });
+      }
+      safeAttachments.push({ url, name: attachment.name, mime: attachment.mime });
+    }
+
     const room = getRoom(req);
     try {
       const message = await db.one(
@@ -44,13 +55,13 @@ function messageRoutes(type, path, getRoom) {
         )
         SELECT m.*, json_build_object('_id', u._id, 'name', u.name, 'email', u.email) AS "from"
         FROM inserted m JOIN users u ON u._id = m."from"`,
-        [type, room, req.user.id, req.params.otherId, req.params.sessionId, text, JSON.stringify(attachments)]
+        [type, room, req.user.id, req.params.otherId, req.params.sessionId, text, JSON.stringify(safeAttachments)]
       );
       req.app.get("io")?.to(room).emit("message", message);
       res.json(message);
     } catch (err) {
       if (err.code === "23503") return res.status(404).json({ message: "User or session not found" });
-      console.error("Message creation failed:", err);
+      logError("Message creation failed", err);
       res.status(500).json({ message: "Could not send message" });
     }
   });
@@ -85,7 +96,7 @@ router.put("/edit/:msgId", auth, async (req, res) => {
       [req.params.msgId, req.user.id, text], "messageEdited"
     );
   } catch (err) {
-    console.error("Message edit failed:", err);
+    logError("Message edit failed", err);
     res.status(500).json({ message: "Could not edit message" });
   }
 });
@@ -110,7 +121,7 @@ router.post("/react/:msgId", auth, async (req, res) => {
       [req.params.msgId, req.user.id, reaction], "messageReacted"
     );
   } catch (err) {
-    console.error("Message reaction failed:", err);
+    logError("Message reaction failed", err);
     res.status(500).json({ message: "Could not save reaction" });
   }
 });

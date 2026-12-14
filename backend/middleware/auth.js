@@ -1,15 +1,13 @@
-const jwt = require("jsonwebtoken");
-const secret = process.env.JWT_SECRET || "supersecret";           //supersecret if there is no env variable
+const { verifyToken } = require("../tokens");
 
 module.exports = function (req, res, next) {
-  const header = req.headers.authorization;
-  if (!header) return res.status(401).json({ message: "Unauthorized" });
-  const token = header.split(" ")[1];                                 //extract token
+  const token = req.headers.authorization?.match(/^Bearer ([^\s]+)$/i)?.[1];
+  if (!token) return res.status(401).json({ message: "Unauthorized" });
+
   try {
-    const data = jwt.verify(token, secret);               //verifies token
-    req.user = data; // { id, email, name }
-    next();
-  } catch (e) {
+    req.user = verifyToken(token);
+  } catch {
     return res.status(401).json({ message: "Invalid token" });
   }
+  next();
 };

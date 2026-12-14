@@ -9,6 +9,7 @@ function Navbar(){
             <a href='/home' className='brand'>StudySpace</a></div>
         <div className='nav-right'>
             <a href='/home'>Home</a>
+            <a href='/planner'>Planner</a>
             <a href='/chat'>Chat</a>
             <a href='/sessions'>Sessions</a>
             <a href='/resources'>Resources</a>

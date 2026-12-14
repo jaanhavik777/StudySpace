@@ -1,152 +1,123 @@
 import { API_URL as API } from "../config";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import axios from "axios";
 import "./Pomodoro.css";
-import { useLocation } from "react-router-dom";
+
+const durations = { focus: "focusTime", short: "shortBreak", long: "longBreak" };
+
+function secondsFor(settings, mode) {
+  return Math.round(settings[durations[mode]] * 60);
+}
+
+async function persistStats(stats) {
+  try {
+    await axios.post(`${API}/api/pomodoro/update`, {
+      ...stats,
+      user: "guest",
+      totalSessions: Number(stats.totalSessions || 0),
+      totalStudyTime: Number(stats.totalStudyTime || 0),
+      tasksDone: Number(stats.tasksDone || 0),
+    });
+  } catch {
+    console.error("Failed to persist Pomodoro stats");
+  }
+}
 
 export default function Pomodoro() {
-  const [time, setTime] = useState(25 * 60);            
+  const [time, setTime] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const [mode, setMode] = useState("focus");
   const [cycleCount, setCycleCount] = useState(0);
-
-  const [stats, setStats] = useState({                
-    totalSessions: 0,                                     //user statistics
-    totalStudyTime: 0,
-    tasksDone: 0,
-    todos: [],
-    notes: "",
+  const [stats, setStats] = useState({
+    totalSessions: 0, totalStudyTime: 0, tasksDone: 0, todos: [], notes: "",
   });
-
-  const [settings, setSettings] = useState({                  //pomodoro statistics
-    focusTime: 25,    
-    shortBreak: 5,
-    longBreak: 15,
-    cyclesBeforeLong: 3,
+  const [settings, setSettings] = useState({
+    focusTime: 25, shortBreak: 5, longBreak: 15, cyclesBeforeLong: 3,
   });
-
   const [newTodo, setNewTodo] = useState("");
-  const [elapsed, setElapsed] = useState(0);                    //tracks sec spend in current session
+  const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
-    document.body.classList.add("pomodoro-active");                       //when component mounts it is adds the class to the body
-    return () => document.body.classList.remove("pomodoro-active");         //when unmounts it removes the class
-  }, []);
+    document.body.classList.add("pomodoro-active");
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
 
-  useEffect(() => {
-    axios.get(`${API}/api/settings`).then((res) => {               ///fetch the initial settings from backend
-      if (res.data && res.data.focusTime) setSettings(res.data);
-    });
-  }, []);
+    axios.get(`${API}/api/settings`, options)
+      .then(({ data }) => {
+        if (data && Object.values(durations).every(key => Number.isFinite(data[key]) && data[key] * 60 >= 1)
+          && Number.isInteger(data.cyclesBeforeLong) && data.cyclesBeforeLong > 0) {
+          setSettings(data);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) console.error("Failed to load Pomodoro settings");
+      });
 
-const location = useLocation();                                                       // Re-fetch settings when url changes
-useEffect(() => {
-  axios.get(`${API}/api/settings`).then((res) => {
-    if (res.data && res.data.focusTime) setSettings(res.data);
-  });
-}, [location.pathname]);
-
-useEffect(() => {
-  if (mode === "focus") setTime(settings.focusTime * 60);                         // Update timer when settings change
-  else if (mode === "short") setTime(settings.shortBreak * 60);
-  else setTime(settings.longBreak * 60);
-}, [settings]);
-
-
-  useEffect(() => {
-    axios.get(`${API}/api/pomodoro/guest`).then((res) => {                           //loads user & pomodoro stats from the backend
-      if (res.data && !res.data.message) {
-        // ensure defaults
+    axios.get(`${API}/api/pomodoro/guest`, options)
+      .then(({ data }) => {
+        if (!data || data.message) return;
         setStats({
-          totalSessions: res.data.totalSessions || 0,
-          totalStudyTime: res.data.totalStudyTime || 0,
-          tasksDone: res.data.tasksDone || 0,
-          todos: res.data.todos || [],
-          notes: res.data.notes || "",
+          totalSessions: data.totalSessions || 0,
+          totalStudyTime: data.totalStudyTime || 0,
+          tasksDone: data.tasksDone || 0,
+          todos: data.todos || [],
+          notes: data.notes || "",
         });
-      }
-    });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) console.error("Failed to load Pomodoro stats");
+      });
+
+    return () => {
+      controller.abort();
+      document.body.classList.remove("pomodoro-active");
+    };
   }, []);
 
-  const persistStats = async (override = {}) => {                                     //save stats to backend
-    try {
-      const payload = {                                                               //payload -> data u send to the server
-        user: "guest",
-        ...stats,
-        ...override,
-      };
+  useEffect(() => {
+    setTime(secondsFor(settings, mode));
+  }, [mode, settings]);
 
-      payload.totalSessions = Number(payload.totalSessions || 0);                             //ensures numbers are not updated/ set as nan
-      payload.totalStudyTime = Number(payload.totalStudyTime || 0);
-      payload.tasksDone = Number(payload.tasksDone || 0);
+  useEffect(() => {
+    if (!running || time <= 0) return;
+    const tick = setTimeout(() => {
+      setTime(time - 1);
+      setElapsed(previous => previous + 1);
+    }, 1000);
+    return () => clearTimeout(tick);
+  }, [running, time]);
 
-      await axios.post(`${API}/api/pomodoro/update`, payload);
-    } catch (e) {
-      console.error("Failed to persist pomodoro stats:", e);
-    }
-  };
-
-  const handleSessionEnd = useCallback(() => {                                        //handlees end of session
-    const minutesPassed = Math.floor(elapsed / 60);
-    setStats((prev) => {
-      const next = {                                                                        //if timer -> 0, adds to study time
-        ...prev,
-        totalSessions: prev.totalSessions + 1,
-        totalStudyTime:
-          mode === "focus" ? prev.totalStudyTime + minutesPassed : prev.totalStudyTime,
-      };
-      // persist
-      persistStats(next);
-      return next;
-    });
-    setElapsed(0);                                                                          //pomodoro cycle
-    if (mode === "focus") {
-      const newCycle = cycleCount + 1;
-      setCycleCount(newCycle);
-
-      if (newCycle % settings.cyclesBeforeLong === 0) {
-        setMode("long");
-        setTime(settings.longBreak * 60);
-
-      } else {
-        setMode("short");
-        setTime(settings.shortBreak * 60);
-      }
-
-    } else {
-      setMode("focus");
-      setTime(settings.focusTime * 60);
-    }
-  }, [elapsed, mode, settings, cycleCount]);
-
-  useEffect(() => {                                                                   //timer logic
-    let timer;
-    if (running && time > 0) {
-      timer = setInterval(() => {
-        setTime((t) => t - 1);
-        setElapsed((e) => e + 1);
-      }, 1000);
-    } else if (time === 0) {
-      setRunning(false);
-      handleSessionEnd();
-    }
-    return () => clearInterval(timer);
-  }, [running, time, handleSessionEnd]);
-
-  const saveData = async () => {                                                              //button to save progress
-    const minutesPassed = Math.floor(elapsed / 60);
-    const updatedStats = {
+  useEffect(() => {
+    if (!running || time !== 0) return;
+    const minutes = mode === "focus" ? Math.floor(elapsed / 60) : 0;
+    const next = {
       ...stats,
       totalSessions: stats.totalSessions + 1,
-      totalStudyTime: stats.totalStudyTime + minutesPassed,
+      totalStudyTime: stats.totalStudyTime + minutes,
     };
-    setStats(updatedStats);
+    setStats(next);
+    persistStats(next);
+
+    const nextCycle = mode === "focus" ? cycleCount + 1 : cycleCount;
+    const nextMode = mode !== "focus" ? "focus"
+      : nextCycle % settings.cyclesBeforeLong === 0 ? "long" : "short";
+    setCycleCount(nextCycle);
+    setMode(nextMode);
+    setTime(secondsFor(settings, nextMode));
     setElapsed(0);
-    await axios.post(`${API}/api/pomodoro/update`, {
-      user: "guest",
-      ...updatedStats,
-    });
-  };
+    setRunning(false);
+  }, [running, time, elapsed, mode, cycleCount, settings, stats]);
+
+  function saveData() {
+    const next = {
+      ...stats,
+      totalSessions: stats.totalSessions + 1,
+      totalStudyTime: stats.totalStudyTime + Math.floor(elapsed / 60),
+    };
+    setStats(next);
+    setElapsed(0);
+    persistStats(next);
+  }
 
   const formatTime = (t) =>
     `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(                  //timer format (converts sec to mins:sec)
@@ -177,23 +148,16 @@ useEffect(() => {
     setStats(next);
     persistStats(next);
   };
-const deleteTodo = async (index) => {                                                   //delete toto
-  const updatedTodos = [...stats.todos];
-  updatedTodos.splice(index, 1);
-
-  const updatedStats = {
-    ...stats,
-    todos: updatedTodos,
-    tasksDone: stats.tasksDone + 1,
+  const deleteTodo = (index) => {
+    const updatedTodos = stats.todos.filter((_, todoIndex) => todoIndex !== index);
+    const next = {
+      ...stats,
+      todos: updatedTodos,
+      tasksDone: stats.tasksDone + 1,
+    };
+    setStats(next);
+    persistStats(next);
   };
-
-  setStats(updatedStats);
-
-  await axios.post(`${API}/api/pomodoro/update`, {                         //update stats
-    user: "guest",
-    ...updatedStats,
-  });
-};
 
 
   return (
@@ -220,9 +184,7 @@ const deleteTodo = async (index) => {                                           
               onClick={() => {
                 setRunning(false);
                 setElapsed(0);
-                if (mode === "focus") setTime(settings.focusTime * 60);
-                else if (mode === "short") setTime(settings.shortBreak * 60);
-                else setTime(settings.longBreak * 60);
+                setTime(secondsFor(settings, mode));
               }}
             >
               Reset

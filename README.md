@@ -12,3 +12,9 @@ StudySpace uses PostgreSQL 13 or later. The backend creates its tables and defau
 For a hosted deployment, set `DATABASE_URL` in the backend environment to the provider's PostgreSQL connection string. For the frontend, set `REACT_APP_API_URL` to the backend's public origin before building. Socket.IO uses the same origin by default. Set `REACT_APP_SOCKET_URL` when the WebSocket service uses a different origin.
 
 An empty PostgreSQL database requires users to register again. If you have a MongoDB export or backup, retain it for a separate import that preserves IDs and their relationships.
+
+## Authentication configuration
+
+Set `JWT_SECRET` to a random secret with at least 32 bytes before starting the backend. Generate one with `node -p "require('node:crypto').randomBytes(32).toString('hex')"` and save it in `backend/.env` locally or the backend service's environment in production. The signing secret must stay server-side.
+
+Sessions expire after seven days. Users with sessions issued before expiration was enforced must sign in again after deployment.

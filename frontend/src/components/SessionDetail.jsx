@@ -1,3 +1,4 @@
+import { webUrl } from "../utils/webUrl";
 import { API_URL as API } from "../config";
 import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
@@ -33,6 +34,7 @@ export default function SessionDetail() {
       </div>
     );
 
+  const link = webUrl(session.link);
   return (
     <div className="app-shell">
       <div className="card">
@@ -40,10 +42,10 @@ export default function SessionDetail() {
 
         {session.description && <p>{session.description}</p>}
 
-        {session.link && (
+        {link && (
           <p>
             <strong>Link: </strong>
-            <a href={session.link} target="_blank" rel="noreferrer">
+            <a href={link} target="_blank" rel="noreferrer">
               {session.link}
             </a>
           </p>

@@ -66,3 +66,15 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 INSERT INTO settings DEFAULT VALUES ON CONFLICT (_id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS study_tasks (
+  _id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  owner_id text NOT NULL REFERENCES users ON DELETE CASCADE,
+  title text NOT NULL CHECK (length(title) BETWEEN 1 AND 160),
+  subject text NOT NULL DEFAULT '' CHECK (length(subject) <= 60),
+  due_date date,
+  completed boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS study_tasks_owner_idx ON study_tasks (owner_id);

@@ -1,3 +1,4 @@
+import { webUrl } from "../utils/webUrl";
 import { API_URL as API_BASE } from "../config";
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
@@ -44,12 +45,9 @@ export default function Chatroom() {
     const s = createSocket(token);
     socketRef.current = s;
 
-    s.on("connect", () => {
-      if (myEmail) s.emit("register", { email: myEmail });
-      setSocketReady(true);
-    });
+    s.on("connect", () => setSocketReady(true));
     s.on("disconnect", () => setSocketReady(false));
-    s.on("connect_error", (err) => console.error("Socket error:", err.message));
+    s.on("connect_error", () => console.error("Socket error"));
 
     s.on("message", (m) => {
       const sel = selectedGroupRef.current;
@@ -86,7 +84,7 @@ export default function Chatroom() {
     s.connect();
 
     return () => { try { s.disconnect(); } catch {} };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [token]);
 
   useEffect(() => {
     const s = socketRef.current;
@@ -98,7 +96,7 @@ export default function Chatroom() {
 
     const doJoin = () => s.emit("joinRoom", { roomId: room });
     if (s?.connected) doJoin();
-    else s?.once("connect", doJoin);
+    s?.on("connect", doJoin);
 
     const abort = new AbortController();
     axios
@@ -119,7 +117,7 @@ export default function Chatroom() {
       setSessionMessages([]);
       selectedGroupRef.current = null;
     };
-  }, [selectedGroup]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedGroup, token]);
 
   const sendTyping = (roomId, isTyping) => {
     const s = socketRef.current;
@@ -151,19 +149,19 @@ export default function Chatroom() {
       );
       setSessionText("");
       sendTyping(`session:${selectedGroup._id}`, false);
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error("Chat request failed"); }
   };
 
   const editMessage = async (msgId, newText) => {
     try {
       await axios.put(`${API_BASE}/api/messages/edit/${msgId}`, { text: newText }, { headers: { Authorization: `Bearer ${token}` } });
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error("Chat request failed"); }
   };
 
   const reactToMessage = async (msgId, emoji) => {
     try {
       await axios.post(`${API_BASE}/api/messages/react/${msgId}`, { emoji }, { headers: { Authorization: `Bearer ${token}` } });
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error("Chat request failed"); }
     finally { setShowEmojiMenuFor(null); }
   };
 
@@ -232,15 +230,19 @@ export default function Chatroom() {
                         {m.from?.name || m.from?.email} {m.edited ? "(edited)" : ""}
                       </div>
                       <div>{m.text}</div>
-                      {m.attachments?.map((a, i) => (
-                        <div key={i}>
-                          {a.mime?.startsWith("image/") ? (
-                            <img src={a.url} alt={a.name} style={{ maxWidth: 200 }} />
-                          ) : (
-                            <a href={a.url} target="_blank" rel="noreferrer">{a.name || "attachment"}</a>
-                          )}
-                        </div>
-                      ))}
+                      {m.attachments?.map((a, i) => {
+                        const url = webUrl(a?.url);
+                        if (!url) return null;
+                        return (
+                          <div key={i}>
+                            {a.mime?.startsWith("image/") ? (
+                              <img src={url} alt={a.name} style={{ maxWidth: 200 }} />
+                            ) : (
+                              <a href={url} target="_blank" rel="noreferrer">{a.name || "attachment"}</a>
+                            )}
+                          </div>
+                        );
+                      })}
                       <div style={{ fontSize: 12, opacity: 0.7 }}>
                         {m.reactions?.map((r, idx) => (
                           <span key={idx} style={{ marginRight: 6 }}>{r.emoji}</span>

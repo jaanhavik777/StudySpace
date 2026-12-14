@@ -1,9 +1,10 @@
+const logError = require("./logError");
 const { Pool } = require('pg');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-pool.on('error', (err) => console.error('PostgreSQL idle connection error:', err));
+pool.on('error', (err) => logError('PostgreSQL idle connection error', err));
 
 async function initialize() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');

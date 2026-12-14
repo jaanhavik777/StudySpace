@@ -5,7 +5,8 @@ const db = require('./db');
 const cors = require('cors');
 const path = require('path');
 const socketio = require('socket.io');
-const jwt = require('jsonwebtoken');
+const { verifyToken } = require("./tokens");
+const logError = require("./logError");
 
 // IMPORT ROUTES
 const authRoutes = require('./routes/authRoutes');
@@ -15,6 +16,7 @@ const resourceRoutes = require('./routes/resourceRoutes');
 const settingsRoutes = require("./routes/settingsRoutes");
 const pomodoroRoutes = require("./routes/pomodoroRoutes");
 const userRoutes = require("./routes/userRoutes");
+const taskRoutes = require("./routes/taskRoutes");
 
 const app = express();
 const server = http.createServer(app);
@@ -27,7 +29,12 @@ app.get("/", (req, res) => {
   res.send("StudySpace backend running");
 });
 
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
+  setHeaders(res) {
+    res.setHeader("Content-Disposition", "attachment");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+  }
+}));
 
 app.set("io", io);
 
@@ -38,97 +45,53 @@ app.use('/api/resources', resourceRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/pomodoro', pomodoroRoutes);
 app.use('/api/user', userRoutes);
+app.use('/api/tasks', taskRoutes);
 
-// 🔐 SOCKET AUTH MIDDLEWARE
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status === 400 || err.status === 413 ? err.status : 500;
+  if (status === 500) logError("Request failed", err);
+  res.status(status).json({ message: status === 500 ? "Request failed" : "Invalid request body" });
+});
+
 io.use((socket, next) => {
-  const token = socket.handshake.auth?.token;
-  if (!token) return next(new Error("Unauthorized"));
-
   try {
-    const secret = process.env.JWT_SECRET || "supersecret";
-    const decoded = jwt.verify(token, secret);
-    socket.user = decoded; // { id, email, name }
+    socket.user = verifyToken(socket.handshake.auth?.token);
     next();
-  } catch (err) {
-    return next(new Error("Invalid token"));
+  } catch {
+    next(new Error("Invalid token"));
   }
 });
 
-// Helper: check if the authenticated socket user is a party in a DM room.
-// roomId format: "dm:<sortedId1>:<sortedId2>"
-function canAccessDmRoom(socket, roomId) {
-  if (!roomId.startsWith('dm:')) return true; // not a DM room, allow
-  const parts = roomId.split(':');
-  if (parts.length !== 3) return false;
-  const currentUserId = String(socket.user?.id || "");
-  return currentUserId === parts[1] || currentUserId === parts[2];
+function canAccessRoom(userId, roomId) {
+  if (typeof roomId !== "string") return false;
+  if (roomId.startsWith("dm:")) {
+    const parts = roomId.split(":");
+    return parts.length === 3 && (userId === parts[1] || userId === parts[2]);
+  }
+  return roomId.startsWith("session:");
 }
 
-// SOCKET.IO
-io.on('connection', (socket) => {
-  // BUG FIX: guard against auth middleware not having set socket.user
-  if (!socket.user?.id) {
-    console.warn("Socket connected without valid user, disconnecting:", socket.id);
-    socket.disconnect(true);
-    return;
-  }
+io.on("connection", (socket) => {
+  const { id, email, exp } = socket.user;
+  const expiration = setTimeout(() => socket.disconnect(true), Math.max(0, exp * 1000 - Date.now()));
+  socket.on("disconnect", () => clearTimeout(expiration));
+  socket.join(`user:${id}`);
 
-  console.log("Socket connected:", socket.id, "user:", socket.user.email);
-
-  // Auto-join personal room for targeted notifications
-  socket.join(`user:${socket.user.id}`);
-
-  socket.on('joinRoom', ({ roomId }) => {
-    if (!roomId) return;
-
-    if (!canAccessDmRoom(socket, roomId)) {
-      console.warn(`Unauthorized joinRoom attempt: room=${roomId} user=${socket.user.id}`);
-      return;
-    }
-
-    socket.join(roomId);
+  socket.on("joinRoom", (payload) => {
+    const roomId = payload?.roomId;
+    if (canAccessRoom(id, roomId)) socket.join(roomId);
   });
 
-  socket.on('leaveRoom', ({ roomId }) => {
-    if (roomId) socket.leave(roomId);
+  socket.on("leaveRoom", (payload) => {
+    const roomId = payload?.roomId;
+    if (canAccessRoom(id, roomId)) socket.leave(roomId);
   });
 
-  socket.on("typing", ({ roomId, user, isTyping }) => {
-    if (!roomId) return;
-
-    if (!canAccessDmRoom(socket, roomId)) {
-      console.warn(`Unauthorized typing attempt: room=${roomId} user=${socket.user.id}`);
-      return;
-    }
-
-    // Emit to everyone in the room EXCEPT the sender
-    socket.to(roomId).emit("typing", { user, isTyping, roomId });
-  });
-
-  socket.on("editMessage", (msg) => {
-    if (!msg?.room) return;
-
-    if (!canAccessDmRoom(socket, msg.room)) {
-      console.warn(`Unauthorized editMessage attempt: room=${msg.room} user=${socket.user.id}`);
-      return;
-    }
-
-    io.to(msg.room).emit("messageEdited", msg);
-  });
-
-  socket.on("reactMessage", (msg) => {
-    if (!msg?.room) return;
-
-    if (!canAccessDmRoom(socket, msg.room)) {
-      console.warn(`Unauthorized reactMessage attempt: room=${msg.room} user=${socket.user.id}`);
-      return;
-    }
-
-    io.to(msg.room).emit("messageReacted", msg);
-  });
-
-  socket.on('disconnect', () => {
-    console.log("Socket disconnected:", socket.id);
+  socket.on("typing", (payload) => {
+    const { roomId, isTyping } = payload ?? {};
+    if (!canAccessRoom(id, roomId) || !socket.rooms.has(roomId) || typeof isTyping !== "boolean") return;
+    socket.to(roomId).emit("typing", { user: roomId.startsWith("dm:") ? id : email, isTyping, roomId });
   });
 });
 
@@ -140,7 +103,7 @@ db.initialize()
     server.listen(PORT, () => console.log(`Server listening on ${PORT}`));
   })
   .catch(async (err) => {
-    console.error("PostgreSQL startup failed:", err.message);
+    logError("PostgreSQL startup failed", err);
     process.exitCode = 1;
     await db.close();
   });

@@ -1,3 +1,4 @@
+const logError = require("../logError");
 const express = require("express");
 const db = require("../db");
 const router = express.Router();
@@ -14,7 +15,7 @@ router.get("/:user", async (req, res) => {
       notes: ""
     });
   } catch (err) {
-    console.error("Pomodoro load failed:", err);
+    logError("Pomodoro load failed", err);
     res.status(500).json({ error: "Error loading Pomodoro data" });
   }
 });
@@ -42,7 +43,7 @@ router.post("/update", async (req, res) => {
     );
     res.json(updated);
   } catch (err) {
-    console.error("Pomodoro update failed:", err);
+    logError("Pomodoro update failed", err);
     res.status(500).json({ error: "Error saving Pomodoro data" });
   }
 });

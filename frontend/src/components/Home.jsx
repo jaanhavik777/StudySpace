@@ -11,6 +11,11 @@ export default function Home() {
       </div>
 
       <div className="home-cards">
+        <Link to="/planner" className="home-card">
+          <h3>Study Planner</h3>
+          <p>Track assignments, deadlines, and study goals</p>
+        </Link>
+
         <Link to="/pomodoro" className="home-card">
           <h3>Pomodoro</h3>
           <p>Stay focused with structured study cycles</p>

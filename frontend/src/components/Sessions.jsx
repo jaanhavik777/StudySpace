@@ -1,3 +1,4 @@
+import { webUrl } from "../utils/webUrl";
 import { API_URL as API } from "../config";
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
@@ -16,7 +17,7 @@ export default function Sessions() {
       .get(`${API}/api/sessions`)
       .then(r => setSessions(r.data || []))
       .catch(err => {
-        console.error("SESSIONS GET ERROR:", err);
+        console.error("SESSIONS GET ERROR");
         setSessions([]);
       });
   }, []); // FIX: was [API] — API is a module-level constant so this caused
@@ -38,7 +39,7 @@ export default function Sessions() {
       setDescription('');
       setLink('');
     } catch (e) {
-      console.error("SESSION CREATE ERROR:", e);
+      console.error("SESSION CREATE ERROR");
       alert('Create failed');
     }
   }
@@ -61,10 +62,10 @@ export default function Sessions() {
               <p>{s.description}</p>
             </div>
             <div>
-              {s.link ? (
-                <a className="btn" href={s.link} target="_blank" rel="noreferrer">Join</a>
+              {webUrl(s.link) ? (
+                <a className="btn" href={webUrl(s.link)} target="_blank" rel="noreferrer">Join</a>
               ) : null}
-              <a className="btn" href={`/sessions/${s._id}`} style={{ marginLeft: 8 }}>Details</a>
+              <a className="btn" href={`/sessions/${encodeURIComponent(s._id)}`} style={{ marginLeft: 8 }}>Details</a>
             </div>
           </div>
         ))}

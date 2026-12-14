@@ -1,3 +1,4 @@
+import { webUrl } from "../utils/webUrl";
 import { API_URL as API } from "../config";
 import React, { useEffect, useState } from "react";
 import axios from "axios";
@@ -21,7 +22,7 @@ export default function ResourceHub() {
       const res = await axios.get(`${API}/api/resources`);
       setResources(res.data);
     } catch (err) {
-      console.error("Fetch failed", err);
+      console.error("Fetch failed");
     }
   };
 
@@ -49,7 +50,7 @@ export default function ResourceHub() {
 
       fetchResources();
     } catch (err) {
-      console.error("Add failed", err);
+      console.error("Add failed");
     }
   };
 
@@ -64,7 +65,7 @@ export default function ResourceHub() {
 
       fetchResources();                   //refreshes list
     } catch (err) {
-      console.error("Delete failed", err);
+      console.error("Delete failed");
     }
   };
 
@@ -169,15 +170,17 @@ export default function ResourceHub() {
               </p>
             )}
 
-            <a
-              href={res.link}
-              target="_blank"
-              rel="noreferrer"
-              className="btn"
-              style={{ marginTop: 8 }}
-            >
-              Open
-            </a>
+            {webUrl(res.link) && (
+              <a
+                href={webUrl(res.link)}
+                target="_blank"
+                rel="noreferrer"
+                className="btn"
+                style={{ marginTop: 8 }}
+              >
+                Open
+              </a>
+            )}
 
             <p style={{ marginTop: 6, opacity: 0.7 }}>
               Uploaded by: {res.uploadedBy}

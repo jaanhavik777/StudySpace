@@ -43,7 +43,6 @@ export default function Login() {
 
       window.location.href = "/home";
     } catch (e) {
-      console.log(e);
       setMsg("Registration failed");
     }
   }

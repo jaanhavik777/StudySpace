@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Home from "./components/Home";
 import Sessions from "./components/Sessions";
@@ -9,9 +9,27 @@ import ResourceHub from "./components/ResourceHub";
 import Settings from "./components/Settings";
 import Pomodoro from "./components/Pomodoro";
 import Navbar from "./components/Navbar";
+import StudyPlanner from "./components/StudyPlanner";
+
+function storedTokenExpiration() {
+  try {
+    const payload = localStorage.getItem("token")?.split(".")[1];
+    const { exp } = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
+    return Number.isFinite(exp) ? exp * 1000 : 0;
+  } catch {
+    return 0;
+  }
+}
 
 function App() {
-  const isLoggedIn = !!localStorage.getItem("token");       //looks for token
+  const [expiresAt, setExpiresAt] = useState(storedTokenExpiration);
+  const isLoggedIn = expiresAt > Date.now();
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    const timer = setTimeout(() => setExpiresAt(0), Math.min(expiresAt - Date.now(), 2147483647));
+    return () => clearTimeout(timer);
+  }, [expiresAt, isLoggedIn]);
 
   return (
     <BrowserRouter>                                         {/*wrapps up the app*/}
@@ -38,6 +56,11 @@ function App() {
         <Route
           path="/sessions"
           element={isLoggedIn ? <Sessions /> : <Navigate to="/login" />}
+        />
+
+        <Route
+          path="/planner"
+          element={isLoggedIn ? <StudyPlanner /> : <Navigate to="/login" />}
         />
 
         <Route

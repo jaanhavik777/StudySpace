@@ -52,7 +52,7 @@ export default function PrivateChat({ otherUser, socket, onClose }) {
       })
       .catch((err) => {
         if (axios.isCancel(err) || err.name === "CanceledError") return;
-        console.error("DM history fetch failed:", err);
+        console.error("DM history fetch failed");
         setFetchError(true);
       });
 
@@ -116,19 +116,19 @@ export default function PrivateChat({ otherUser, socket, onClose }) {
       });
       setText("");
       sendTyping(false);
-    } catch (e) { console.error("SEND ERROR:", e); }
+    } catch (e) { console.error("SEND ERROR"); }
   };
 
   const editMessage = async (msgId, newText) => {
     try {
       await axios.put(`${API_BASE}/api/messages/edit/${msgId}`, { text: newText }, { headers: { Authorization: `Bearer ${token}` } });
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error("Chat request failed"); }
   };
 
   const reactToMessage = async (msgId, emoji) => {
     try {
       await axios.post(`${API_BASE}/api/messages/react/${msgId}`, { emoji }, { headers: { Authorization: `Bearer ${token}` } });
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error("Chat request failed"); }
   };
 
   return (
